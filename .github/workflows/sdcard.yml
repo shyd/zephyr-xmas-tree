@@ -1,0 +1,147 @@
+name: Raspberry Pi Zero SD cards
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ZEPHYR_SDK_INSTALL_DIR: ${{ github.workspace }}/zephyr-sdk-1.0.1
+      ZEPHYR_TOOLCHAIN_VARIANT: zephyr
+      ZEPHYR_BASE: ${{ github.workspace }}/zephyr
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Set up PiZZa and build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends device-tree-compiler
+          bash setup-pizza.sh
+
+      - name: Cache Zephyr SDK
+        id: sdk
+        uses: actions/cache@v5
+        with:
+          path: ${{ env.ZEPHYR_SDK_INSTALL_DIR }}
+          key: zephyr-sdk-1.0.1-ubuntu-24.04-x86_64-arm-aarch64-v1
+
+      - name: Install Zephyr SDK
+        if: steps.sdk.outputs.cache-hit != 'true'
+        run: |
+          release=https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v1.0.1
+          minimal=zephyr-sdk-1.0.1_linux-x86_64_minimal.tar.xz
+          arm=toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz
+          arm64=toolchain_gnu_linux-x86_64_aarch64-zephyr-elf.tar.xz
+          for archive in "$minimal" "$arm" "$arm64"; do
+            curl --fail --silent --show-error --location --retry 3 "$release/$archive" -o ".tmp/$archive"
+          done
+          sha256sum --check <<EOF
+          ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb  .tmp/$minimal
+          21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634  .tmp/$arm
+          01c0cfe1daaab2d2a0f71165f11a066d983ef97e51c4a3753186afa6ae55c24b  .tmp/$arm64
+          EOF
+          tar -xf ".tmp/$minimal"
+          mkdir -p "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          tar -xf ".tmp/$arm" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+          tar -xf ".tmp/$arm64" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
+
+      - name: Build and verify both targets
+        run: |
+          export TMPDIR="$PWD/.tmp"
+          . .venv/bin/activate
+          for target in rpi_zero_w/bcm2835 rpi_zero_2w/bcm2710; do
+            west build -b "$target" -s sparkling_tree -d "build/${target%/*}" -- \
+              -DZEPHYR_MODULES="$ZEPHYR_BASE" \
+              -DUSER_CACHE_DIR="$PWD/.cache/zephyr" \
+              -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON
+          done
+          python scripts/sdcard.py pi-zero build/rpi_zero_w/zephyr
+          python scripts/sdcard.py pi-zero-w build/rpi_zero_w/zephyr
+          python scripts/sdcard.py pi-zero-2-w build/rpi_zero_2w/zephyr
+
+      - name: Stage SD cards and corresponding DTB source
+        if: github.event_name != 'pull_request'
+        run: |
+          . .venv/bin/activate
+          python - <<'PY' > .tmp/source-refs
+          from scripts.sdcard import FIRMWARE_REF, LINUX_REF
+          print(FIRMWARE_REF, LINUX_REF)
+          PY
+          read -r firmware_ref linux_ref < .tmp/source-refs
+          mkdir -p .tmp/boot-files build/packages build/dtb-source
+          base="https://raw.githubusercontent.com/raspberrypi/firmware/$firmware_ref"
+          for name in bootcode.bin start.elf fixup.dat bcm2708-rpi-zero.dtb \
+              bcm2708-rpi-zero-w.dtb bcm2710-rpi-zero-2-w.dtb LICENCE.broadcom COPYING.linux; do
+            curl --fail --silent --show-error --location --retry 3 "$base/boot/$name" -o ".tmp/boot-files/$name"
+          done
+          curl --fail --silent --show-error --location --retry 3 "$base/extra/git_hash" -o .tmp/firmware-linux-ref
+          test "$(cat .tmp/firmware-linux-ref)" = "$linux_ref"
+
+          for model in pi-zero pi-zero-w pi-zero-2-w; do
+            target=rpi_zero_w
+            if [[ "$model" == pi-zero-2-w ]]; then
+              target=rpi_zero_2w
+            fi
+            output="build/packages/sdcard-$model"
+            python scripts/sdcard.py "$model" "build/$target/zephyr" \
+              --firmware .tmp/boot-files --output "$output"
+            (cd "$output" && sha256sum --check SHA256SUMS)
+          done
+
+          source_archive="build/dtb-source/raspberrypi-linux-$linux_ref.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://codeload.github.com/raspberrypi/linux/tar.gz/$linux_ref" -o "$source_archive"
+          gzip -t "$source_archive"
+
+      - name: Upload corresponding DTB source
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: rpi-dtb-source
+          path: build/dtb-source/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Pi Zero package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero
+          path: build/packages/sdcard-pi-zero/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Pi Zero W package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero-w
+          path: build/packages/sdcard-pi-zero-w/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload Pi Zero 2 W package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero-2-w
+          path: build/packages/sdcard-pi-zero-2-w/
+          if-no-files-found: error
+          retention-days: 7

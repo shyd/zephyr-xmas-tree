@@ -4,6 +4,20 @@ Die C-Firmware für den Raspberry Pi Zero W der ersten Generation läuft mit Zep
 
 Effektcode, Devicetree-Overlay und Boot-Konfiguration liegen in [`sparkling_tree/`](sparkling_tree/README.md). Der Projektroot ist zugleich der PiZZa-Workspace.
 
+## SD-Paket aus GitHub Actions
+
+Im Workflow **Raspberry Pi Zero SD cards** einen erfolgreichen Lauf für `main` oder einen manuellen Lauf öffnen. Unter **Artifacts** das Paket für das eigene Board laden:
+
+| Raspberry Pi | Artefakt | Boot- und LED-Test |
+| --- | --- | --- |
+| Zero ohne WLAN | `sdcard-pi-zero` | offen |
+| Zero W (erste Generation) | `sdcard-pi-zero-w` | offen |
+| Zero 2 W | `sdcard-pi-zero-2-w` | offen |
+
+Das ZIP entpacken und die sechs Dateien **aus** `sdcard/` in das Hauptverzeichnis einer microSD mit Master Boot Record und FAT32 kopieren. Der Download enthält Prüfsummen und Lizenztexte neben `sdcard/`. Die Gerätebaum-Quellen liegen im Artefakt `rpi-dtb-source` desselben Laufs. Alle Artefakte bleiben sieben Tage verfügbar. Details zur Karte und zur ersten Inbetriebnahme stehen in der [Boot-Anleitung](sparkling_tree/README.md#booten).
+
+Pull Requests prüfen beide Zephyr-Builds. Der Zero und der Zero W teilen sich den ARM32-Build und erhalten den jeweils passenden Boot-DTB. Der Zero 2 W erhält den ARM64-Build.
+
 ## Workspace einrichten
 
 Vorausgesetzt werden Python 3.13, Git, CMake, Ninja, der Device Tree Compiler (`dtc`) und `wget` für die SDK-Installation. Das Setup startet im Projektroot.
