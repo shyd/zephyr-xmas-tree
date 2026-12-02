@@ -1,0 +1,10 @@
+/.venv/
+/.cache/
+/.tmp/
+/.west/
+/zephyr/
+/modules/
+/bootloader/
+/tools/
+/build/
+/zephyr-sdk-*/

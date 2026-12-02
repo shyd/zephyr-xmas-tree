@@ -1,0 +1,4 @@
+# Python dependencies for the Pi Zero W build with the pinned PiZZa fork.
+west==1.5.0
+jsonschema
+pyelftools>=0.29
