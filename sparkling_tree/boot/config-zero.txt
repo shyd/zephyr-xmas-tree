@@ -1,0 +1,7 @@
+# Original Raspberry Pi Zero / Zero W, PiZZa ARMv6 fork.
+arm_64bit=0
+kernel=zephyr.bin
+kernel_address=0x8000
+disable_commandline_tags=1
+enable_uart=1
+core_freq=250

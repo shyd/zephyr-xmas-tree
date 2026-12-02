@@ -1,0 +1,6 @@
+# Raspberry Pi Zero 2 W, Zephyr ARM64.
+arm_64bit=1
+enable_uart=1
+core_freq=250
+kernel_address=0x200000
+kernel=zephyr.bin

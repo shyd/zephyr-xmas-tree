@@ -1,0 +1,31 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+#include <zephyr/dt-bindings/led/led.h>
+
+/ {
+	aliases {
+		led-strip = &tree;
+	};
+
+	tree_spi: tree-spi {
+		compatible = "zephyr,spi-bitbang";
+		status = "okay";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* BCM numbers, not physical header pins. */
+		clk-gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>;
+		/* PiZZa requires mosi-gpios; current upstream still accepts it. */
+		mosi-gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>;
+
+		tree: led-strip@0 {
+			compatible = "apa,apa102";
+			reg = <0>;
+			status = "okay";
+			spi-max-frequency = <250000>;
+			chain-length = <25>;
+			color-mapping = <LED_COLOR_ID_BLUE
+					 LED_COLOR_ID_GREEN
+					 LED_COLOR_ID_RED>;
+		};
+	};
+};
