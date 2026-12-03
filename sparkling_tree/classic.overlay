@@ -1,0 +1,40 @@
+#include <zephyr/dt-bindings/gpio/gpio.h>
+
+/ {
+	aliases {
+		classic-tree = &classic_leds;
+	};
+
+	classic_leds: classic-leds {
+		compatible = "gpio-leds";
+		star: star { gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>; };
+		led-4 { gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>; };
+		led-5 { gpios = <&gpio0 5 GPIO_ACTIVE_HIGH>; };
+		led-6 { gpios = <&gpio0 6 GPIO_ACTIVE_HIGH>; };
+		led-7 { gpios = <&gpio0 7 GPIO_ACTIVE_HIGH>; };
+		led-8 { gpios = <&gpio0 8 GPIO_ACTIVE_HIGH>; };
+		led-9 { gpios = <&gpio0 9 GPIO_ACTIVE_HIGH>; };
+		led-10 { gpios = <&gpio0 10 GPIO_ACTIVE_HIGH>; };
+		led-11 { gpios = <&gpio0 11 GPIO_ACTIVE_HIGH>; };
+		led-12 { gpios = <&gpio0 12 GPIO_ACTIVE_HIGH>; };
+		led-13 { gpios = <&gpio0 13 GPIO_ACTIVE_HIGH>; };
+		led-14 { gpios = <&gpio0 14 GPIO_ACTIVE_HIGH>; };
+		led-15 { gpios = <&gpio0 15 GPIO_ACTIVE_HIGH>; };
+		led-16 { gpios = <&gpio0 16 GPIO_ACTIVE_HIGH>; };
+		led-17 { gpios = <&gpio0 17 GPIO_ACTIVE_HIGH>; };
+		led-18 { gpios = <&gpio0 18 GPIO_ACTIVE_HIGH>; };
+		led-19 { gpios = <&gpio0 19 GPIO_ACTIVE_HIGH>; };
+		led-20 { gpios = <&gpio0 20 GPIO_ACTIVE_HIGH>; };
+		led-21 { gpios = <&gpio0 21 GPIO_ACTIVE_HIGH>; };
+		led-22 { gpios = <&gpio0 22 GPIO_ACTIVE_HIGH>; };
+		led-23 { gpios = <&gpio0 23 GPIO_ACTIVE_HIGH>; };
+		led-24 { gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>; };
+		led-25 { gpios = <&gpio0 25 GPIO_ACTIVE_HIGH>; };
+		led-26 { gpios = <&gpio0 26 GPIO_ACTIVE_HIGH>; };
+		led-27 { gpios = <&gpio0 27 GPIO_ACTIVE_HIGH>; };
+	};
+};
+
+&uart1 {
+	status = "disabled";
+};

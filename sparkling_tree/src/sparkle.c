@@ -3,6 +3,11 @@
 #include <stddef.h>
 #include <string.h>
 
+#ifdef TREE_CLASSIC
+static const struct tree_rgb gold = {255, 255, 255};
+static const struct tree_rgb background = {3, 0, 0};
+static const struct tree_rgb palette[] = {{255, 0, 0}};
+#else
 static const struct tree_rgb gold = {255, 132, 0};
 static const struct tree_rgb background = {0, 8, 0};
 static const struct tree_rgb palette[] = {
@@ -13,6 +18,8 @@ static const struct tree_rgb palette[] = {
 	{200, 45, 255},  /* violet */
 	{255, 145, 8},   /* amber */
 };
+
+#endif
 
 /* Visual pseudo-randomness only; no entropy driver or cryptographic use. */
 static uint32_t random_u32(struct sparkle_state *state)

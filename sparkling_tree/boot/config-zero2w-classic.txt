@@ -1,0 +1,7 @@
+# Classic tree: reserve BCM14/15 for the LEDs.
+# Raspberry Pi Zero 2 W, Zephyr ARM64.
+arm_64bit=1
+enable_uart=0
+core_freq=250
+kernel_address=0x200000
+kernel=zephyr.bin

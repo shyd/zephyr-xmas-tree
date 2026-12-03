@@ -15,8 +15,10 @@
 #define TREE_PAUSE_MIN_MS 700U
 #define TREE_PAUSE_MAX_MS 2200U
 
-/* Set to 1 to illuminate only the golden star and verify its physical index. */
+/* Set to 1 to illuminate only the star and verify its physical index. */
+#ifndef TREE_STAR_TEST
 #define TREE_STAR_TEST 0
+#endif
 
 #if TREE_STAR_INDEX >= TREE_LED_COUNT
 #error "TREE_STAR_INDEX must be within the LED chain"

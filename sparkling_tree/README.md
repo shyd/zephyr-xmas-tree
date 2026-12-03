@@ -99,6 +99,14 @@ Namen kennt. Upstream akzeptiert ihn noch, meldet aber eine Deprecation-Warnung.
 Für ein ausschließlich aktuelles Upstream-Projekt kann die Property in
 `sdo-gpios` umbenannt werden [7]. Es wird weder MISO noch Chip Select benötigt.
 
+## Klassische Baumvariante
+
+`-DTREE_VARIANT=classic` baut die Firmware für den Bausatz mit 24 roten LEDs an BCM4 bis BCM27 und einer weißen Spitze an BCM2. Die Baumvariante wird beim Build oder über das passende SD-Paket gewählt. [The Pi Hut – Soldering Kit, SKU 102353](https://thepihut.com/products/3d-xmas-tree-for-raspberry-pi?variant=38284925265)
+
+Die roten LEDs funkeln über einem schwachen Grundlicht. Die Software-PWM zielt auf 200 Hz und erlaubt gleichzeitig bis zu zwei rote LEDs plus die weiße Spitze. Beim ersten Start mit `-DTREE_STAR_TEST=1` prüfen, ob ausschließlich die Spitze leuchtet. Im Normalbetrieb Ausblenden, sichtbares Flimmern und den Spitzenstrom am Gerät prüfen.
+
+Für ein manuell erstelltes klassisches SD-Paket die Vorlage [`config-zero-classic.txt`](boot/config-zero-classic.txt) oder [`config-zero2w-classic.txt`](boot/config-zero2w-classic.txt) als `config.txt` verwenden. Die Vorlage lässt die Mini-UART aus, damit BCM14 und BCM15 für LEDs verfügbar sind. Der klassische Zephyr-Build schaltet außerdem SPI und I²C ab.
+
 ## Booten
 
 Für den **Pi Zero W der ersten Generation** eine separate microSD mit Master Boot Record (MBR) und einer FAT32-Partition vorbereiten. Beim Formatieren werden die bisherigen Daten der Karte gelöscht. Diese sechs Dateien gehören direkt ins Hauptverzeichnis der Partition.
@@ -116,7 +124,7 @@ Die vier Raspberry-Pi-Dateien stammen aus derselben Firmware-Revision. Die Karte
 
 Die Vorlage für den Zero W lädt `zephyr.bin` bei `0x8000`. Die Vorlage für den Zero 2 W gehört zum separaten 64-Bit-Target mit Ladeadresse `0x200000`.
 
-Die Debug-Ausgabe läuft über die Mini-UART, GPIO 14/15, 115200 8N1. Für einen
+Beim RGB-Baum läuft die Debug-Ausgabe über die Mini-UART, GPIO 14/15, 115200 8N1. Für einen
 USB-UART-Adapter 3,3-V-Pegel verwenden. Dieses Projekt enthält keinen USB-CDC-
 Stack; die USB-Konsole der kompletten PiZZa-Images ist hier daher nicht vorhanden.
 
