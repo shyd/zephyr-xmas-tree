@@ -2,21 +2,23 @@
 
 Die C-Firmware für den Raspberry Pi Zero W der ersten Generation läuft mit Zephyr RTOS aus dem PiZZa-Fork. Sie steuert 25 APA102-kompatible LEDs über Software-SPI. Die LEDs funkeln sanft, die Spitze leuchtet dauerhaft goldfarben. [The Pi Hut 3D RGB Xmas Tree](https://thepihut.com/products/3d-rgb-xmas-tree-for-raspberry-pi)
 
+Die klassische Variante steuert 24 einzeln verdrahtete rote LEDs per Software-PWM. Die weiße Spitze leuchtet dauerhaft. [The Pi Hut 3D Xmas Tree – Soldering Kit, SKU 102353](https://thepihut.com/products/3d-xmas-tree-for-raspberry-pi?variant=38284925265)
+
 Effektcode, Devicetree-Overlay und Boot-Konfiguration liegen in [`sparkling_tree/`](sparkling_tree/README.md). Der Projektroot ist zugleich der PiZZa-Workspace.
 
 ## SD-Paket aus GitHub Actions
 
 Im Workflow **Raspberry Pi Zero SD cards** einen erfolgreichen Lauf für `main` oder einen manuellen Lauf öffnen. Unter **Artifacts** das Paket für das eigene Board laden:
 
-| Raspberry Pi | Artefakt | Boot- und LED-Test |
+| Raspberry Pi | RGB-Baum | Klassischer Baum |
 | --- | --- | --- |
-| Zero ohne WLAN | `sdcard-pi-zero` | offen |
-| Zero W (erste Generation) | `sdcard-pi-zero-w` | offen |
-| Zero 2 W | `sdcard-pi-zero-2-w` | offen |
+| Zero ohne WLAN | `sdcard-pi-zero` | `sdcard-pi-zero-classic` |
+| Zero W (erste Generation) | `sdcard-pi-zero-w` | `sdcard-pi-zero-w-classic` |
+| Zero 2 W | `sdcard-pi-zero-2-w` | `sdcard-pi-zero-2-w-classic` |
 
 Das ZIP entpacken und die sechs Dateien **aus** `sdcard/` in das Hauptverzeichnis einer microSD mit Master Boot Record und FAT32 kopieren. Der Download enthält Prüfsummen und Lizenztexte neben `sdcard/`. Die Gerätebaum-Quellen liegen im Artefakt `rpi-dtb-source` desselben Laufs. Alle Artefakte bleiben sieben Tage verfügbar. Details zur Karte und zur ersten Inbetriebnahme stehen in der [Boot-Anleitung](sparkling_tree/README.md#booten).
 
-Pull Requests prüfen beide Zephyr-Builds. Der Zero und der Zero W teilen sich den ARM32-Build und erhalten den jeweils passenden Boot-DTB. Der Zero 2 W erhält den ARM64-Build.
+Pull Requests prüfen beide Baumvarianten für ARM32 und ARM64. Der Zero und der Zero W teilen sich pro Variante den ARM32-Build und erhalten den jeweils passenden Boot-DTB. Der Zero 2 W erhält den ARM64-Build. Boot- und LED-Tests am echten Baum stehen aus.
 
 ## Workspace einrichten
 
@@ -50,6 +52,8 @@ west build -b rpi_zero_w -s sparkling_tree -d build/zero-w -- \
 `ZEPHYR_MODULES` überschreibt die automatische Modulsuche. Zephyr überspringt sein Basisverzeichnis in dieser Liste, sodass auch bereits heruntergeladene Module beim Build nicht eingebunden werden.
 
 Die erwartete Firmware liegt unter `build/zero-w/zephyr/zephyr.bin`. Vorbereitung der microSD und Spitzenprüfung stehen in der [App-Dokumentation](sparkling_tree/README.md#booten).
+
+Für den klassischen Baum im Build-Befehl `-d build/zero-w-classic` verwenden und nach `--` die Option `-DTREE_VARIANT=classic` ergänzen. Für einen Spitzen-Testbuild zusätzlich `-DTREE_STAR_TEST=1` setzen und ein separates Build-Verzeichnis wählen. [Klassische Baumvariante](sparkling_tree/README.md#klassische-baumvariante)
 
 ## Lizenz
 

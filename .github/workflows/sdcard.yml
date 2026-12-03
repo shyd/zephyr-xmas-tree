@@ -61,19 +61,34 @@ jobs:
           tar -xf ".tmp/$arm" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
           tar -xf ".tmp/$arm64" -C "$ZEPHYR_SDK_INSTALL_DIR/gnu"
 
-      - name: Build and verify both targets
+      - name: Test classic PWM planner
+        run: |
+          mkdir -p build
+          for star_test in 0 1; do
+            cc -std=c11 -Wall -Wextra -Wpedantic -Werror -DTREE_CLASSIC=1 -DTREE_STAR_TEST="$star_test" \
+              -Isparkling_tree/src tests/classic_pwm_test.c sparkling_tree/src/classic_pwm.c \
+              sparkling_tree/src/sparkle.c -o build/classic-pwm-test
+            build/classic-pwm-test
+          done
+
+      - name: Build and verify both tree variants
         run: |
           export TMPDIR="$PWD/.tmp"
           . .venv/bin/activate
           for target in rpi_zero_w/bcm2835 rpi_zero_2w/bcm2710; do
-            west build -b "$target" -s sparkling_tree -d "build/${target%/*}" -- \
-              -DZEPHYR_MODULES="$ZEPHYR_BASE" \
-              -DUSER_CACHE_DIR="$PWD/.cache/zephyr" \
-              -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON
+            for tree in rgb classic; do
+              west build -b "$target" -s sparkling_tree -d "build/${target%/*}-$tree" -- \
+                -DTREE_VARIANT="$tree" \
+                -DZEPHYR_MODULES="$ZEPHYR_BASE" \
+                -DUSER_CACHE_DIR="$PWD/.cache/zephyr" \
+                -DCMAKE_EXPORT_NO_PACKAGE_REGISTRY=ON
+            done
           done
-          python scripts/sdcard.py pi-zero build/rpi_zero_w/zephyr
-          python scripts/sdcard.py pi-zero-w build/rpi_zero_w/zephyr
-          python scripts/sdcard.py pi-zero-2-w build/rpi_zero_2w/zephyr
+          for tree in rgb classic; do
+            python scripts/sdcard.py pi-zero "build/rpi_zero_w-$tree/zephyr" --tree "$tree"
+            python scripts/sdcard.py pi-zero-w "build/rpi_zero_w-$tree/zephyr" --tree "$tree"
+            python scripts/sdcard.py pi-zero-2-w "build/rpi_zero_2w-$tree/zephyr" --tree "$tree"
+          done
 
       - name: Stage SD cards and corresponding DTB source
         if: github.event_name != 'pull_request'
@@ -98,10 +113,15 @@ jobs:
             if [[ "$model" == pi-zero-2-w ]]; then
               target=rpi_zero_2w
             fi
-            output="build/packages/sdcard-$model"
-            python scripts/sdcard.py "$model" "build/$target/zephyr" \
-              --firmware .tmp/boot-files --output "$output"
-            (cd "$output" && sha256sum --check SHA256SUMS)
+            for tree in rgb classic; do
+              output="build/packages/sdcard-$model"
+              if [[ "$tree" == classic ]]; then
+                output="$output-classic"
+              fi
+              python scripts/sdcard.py "$model" "build/$target-$tree/zephyr" --tree "$tree" \
+                --firmware .tmp/boot-files --output "$output"
+              (cd "$output" && sha256sum --check SHA256SUMS)
+            done
           done
 
           source_archive="build/dtb-source/raspberrypi-linux-$linux_ref.tar.gz"
@@ -143,5 +163,32 @@ jobs:
         with:
           name: sdcard-pi-zero-2-w
           path: build/packages/sdcard-pi-zero-2-w/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload classic Pi Zero package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero-classic
+          path: build/packages/sdcard-pi-zero-classic/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload classic Pi Zero W package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero-w-classic
+          path: build/packages/sdcard-pi-zero-w-classic/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload classic Pi Zero 2 W package
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sdcard-pi-zero-2-w-classic
+          path: build/packages/sdcard-pi-zero-2-w-classic/
           if-no-files-found: error
           retention-days: 7

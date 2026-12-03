@@ -24,8 +24,16 @@ MODELS = {
 BOOT_FILES = ("bootcode.bin", "start.elf", "fixup.dat")
 
 
-def check_build(build, model):
+def check_gpio(tree, prop, pin, description):
+    phandle, number, flags = struct.unpack(">III", prop.value)
+    if tree.phandle2node[phandle] is not tree.label2node["gpio0"] or (number, flags) != (pin, 0):
+        raise ValueError(f"Expected BCM{pin}, active high, for {description}")
+
+
+def check_build(build, model, variant):
     template, machine, bits, address, _ = MODELS[model]
+    if variant == "classic":
+        template += "-classic"
     config = ROOT / f"sparkling_tree/boot/config-{template}.txt"
     settings = dict(
         line.split("=", 1)
@@ -36,6 +44,7 @@ def check_build(build, model):
         settings["kernel"] != "zephyr.bin"
         or int(settings["kernel_address"], 0) != address
         or int(settings["arm_64bit"]) != (bits == 64)
+        or int(settings["enable_uart"]) != (variant == "rgb")
     ):
         raise ValueError(f"{config.name} does not match {model}")
 
@@ -51,13 +60,25 @@ def check_build(build, model):
             raise ValueError(f"Expected ELF load base {address:#x} for {model}")
 
     tree = dtlib.DT(str(build / "zephyr.dts"))
-    leds = tree.get_node("led-strip")
-    if leds.props["chain-length"].to_num() != 25:
-        raise ValueError("Expected 25 LEDs")
-    for prop, pin in (("mosi-gpios", 12), ("clk-gpios", 25)):
-        phandle, number, flags = struct.unpack(">III", leds.parent.props[prop].value)
-        if tree.phandle2node[phandle] is not tree.label2node["gpio0"] or (number, flags) != (pin, 0):
-            raise ValueError(f"Expected BCM{pin}, active high, for {prop}")
+    if variant == "classic":
+        leds = tree.get_node("classic-tree")
+        expected = {"star": 2, **{f"led-{pin}": pin for pin in range(4, 28)}}
+        if leds.props["compatible"].to_string() != "gpio-leds" or leds.nodes.keys() != expected.keys():
+            raise ValueError("Expected a white star and all 24 classic red LEDs")
+        for name, pin in expected.items():
+            check_gpio(tree, leds.nodes[name].props["gpios"], pin, name)
+        config_lines = (build / ".config").read_text().splitlines()
+        for option in ("CONFIG_SERIAL", "CONFIG_CONSOLE", "CONFIG_UART_CONSOLE", "CONFIG_SPI", "CONFIG_I2C"):
+            if f"{option}=y" in config_lines:
+                raise ValueError(f"{option} occupies classic LED pins")
+        if tree.label2node["uart1"].props["status"].to_string() != "disabled":
+            raise ValueError("Mini-UART must be disabled")
+    else:
+        leds = tree.get_node("led-strip")
+        if leds.props["chain-length"].to_num() != 25:
+            raise ValueError("Expected 25 LEDs")
+        for prop, pin in (("mosi-gpios", 12), ("clk-gpios", 25)):
+            check_gpio(tree, leds.parent.props[prop], pin, prop)
 
     binary = build / "zephyr.bin"
     if not binary.stat().st_size:
@@ -65,7 +86,7 @@ def check_build(build, model):
     return binary, config
 
 
-def stage_package(output, firmware, sdk, model, binary, config):
+def stage_package(output, firmware, sdk, model, variant, binary, config):
     card = output / "sdcard"
     dtb = MODELS[model][-1]
     files = {name: firmware / name for name in (*BOOT_FILES, dtb)}
@@ -93,6 +114,7 @@ def stage_package(output, firmware, sdk, model, binary, config):
 
     (output / "SOURCES.txt").write_text(
         f"Model: {model}\n"
+        f"Tree: {variant}\n"
         "Copy the six files in sdcard/ to the root of the FAT32 boot partition.\n\n"
         f"Raspberry Pi firmware: https://github.com/raspberrypi/firmware/tree/{FIRMWARE_REF}/boot\n"
         f"DTB source: https://github.com/raspberrypi/linux/tree/{LINUX_REF}\n"
@@ -109,6 +131,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=MODELS)
     parser.add_argument("build", type=Path, help="directory containing zephyr.elf, zephyr.bin and zephyr.dts")
+    parser.add_argument("--tree", choices=("rgb", "classic"), default="rgb")
     parser.add_argument("--firmware", type=Path, help="directory of Raspberry Pi boot files and licenses")
     parser.add_argument("--output", type=Path, help="destination bundle directory")
     args = parser.parse_args()
@@ -118,9 +141,9 @@ def main():
     if args.output is not None and not sdk:
         parser.error("Set ZEPHYR_SDK_INSTALL_DIR to include the SDK library notices")
     try:
-        binary, config = check_build(args.build, args.model)
+        binary, config = check_build(args.build, args.model, args.tree)
         if args.output is not None:
-            stage_package(args.output, args.firmware, Path(sdk), args.model, binary, config)
+            stage_package(args.output, args.firmware, Path(sdk), args.model, args.tree, binary, config)
     except (OSError, ValueError, KeyError, struct.error, dtlib.DTError) as error:
         parser.exit(1, f"{args.model}: {error}\n")
 
