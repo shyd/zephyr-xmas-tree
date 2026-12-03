@@ -192,3 +192,65 @@ jobs:
           path: build/packages/sdcard-pi-zero-2-w-classic/
           if-no-files-found: error
           retention-days: 7
+
+  publish-packages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: registry-input
+
+      - uses: oras-project/setup-oras@v2.0.3
+        with:
+          version: 1.3.0
+
+      - name: Publish SD bundles and corresponding source to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          package="ghcr.io/${GITHUB_REPOSITORY,,}"
+          source_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          annotations=(
+            --annotation "org.opencontainers.image.source=$source_url"
+            --annotation "org.opencontainers.image.revision=$GITHUB_SHA"
+          )
+
+          shopt -s nullglob
+          archives=(registry-input/rpi-dtb-source/raspberrypi-linux-*.tar.gz)
+          if [[ "${#archives[@]}" != 1 ]]; then
+            echo "Expected exactly one corresponding Linux source archive" >&2
+            exit 1
+          fi
+
+          output="$PWD/registry-zips"
+          mkdir -p "$output"
+          bundles=()
+          for model in pi-zero pi-zero-w pi-zero-2-w; do
+            for suffix in "" "-classic"; do
+              bundle="sdcard-$model$suffix"
+              (
+                cd "registry-input/$bundle"
+                sha256sum --check SHA256SUMS
+                zip -q -X -r "$output/$bundle.zip" .
+              )
+              bundles+=("$bundle")
+            done
+          done
+
+          printf '%s' "$GHCR_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          (
+            cd registry-input/rpi-dtb-source
+            oras push "$package:rpi-dtb-source-$GITHUB_SHA" "${annotations[@]}" \
+              "${archives[0]##*/}:application/gzip"
+          )
+          cd "$output"
+          for bundle in "${bundles[@]}"; do
+            oras push "$package:$bundle-$GITHUB_SHA" "${annotations[@]}" \
+              "$bundle.zip:application/zip"
+          done

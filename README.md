@@ -20,6 +20,17 @@ Das ZIP entpacken und die sechs Dateien **aus** `sdcard/` in das Hauptverzeichni
 
 Pull Requests prüfen beide Baumvarianten für ARM32 und ARM64. Der Zero und der Zero W teilen sich pro Variante den ARM32-Build und erhalten den jeweils passenden Boot-DTB. Der Zero 2 W erhält den ARM64-Build. Boot- und LED-Tests am echten Baum stehen aus.
 
+## SD-Paket aus GitHub Packages
+
+Erfolgreiche Läufe auf `main` veröffentlichen die sechs ZIPs zusätzlich als OCI-Paket unter `ghcr.io/shyd/zephyr-xmas-tree`. Jede Version trägt den Tag `<Artefaktname>-<vollständiger Commit-SHA>`. Im Beispiel steht `commit_sha` für den vollständigen SHA des gewünschten Laufs.
+
+```bash
+oras pull "ghcr.io/shyd/zephyr-xmas-tree:sdcard-pi-zero-w-classic-$commit_sha"
+oras pull "ghcr.io/shyd/zephyr-xmas-tree:rpi-dtb-source-$commit_sha"
+```
+
+Der zweite Download enthält den zugehörigen Linux-Gerätebaum-Quellstand. Für private Pakete vor dem Download mit `oras login ghcr.io` anmelden. [ORAS CLI](https://oras.land/docs/installation/) · [GitHub Packages](https://github.com/shyd/zephyr-xmas-tree/packages)
+
 ## Workspace einrichten
 
 Vorausgesetzt werden Python 3.13, Git, CMake, Ninja, der Device Tree Compiler (`dtc`) und `wget` für die SDK-Installation. Das Setup startet im Projektroot.
